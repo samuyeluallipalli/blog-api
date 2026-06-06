@@ -3,7 +3,28 @@ const Post = require('../models/Post');
 exports.getAllPosts = async (req, res) => {
   try {
 
-    const posts = await Post.find()
+    const { search } = req.query;
+
+    const filter = search
+      ? {
+          $or: [
+            {
+              title: {
+                $regex: search,
+                $options: 'i'
+              }
+            },
+            {
+              body: {
+                $regex: search,
+                $options: 'i'
+              }
+            }
+          ]
+        }
+      : {};
+
+    const posts = await Post.find(filter)
       .populate('author', 'name email')
       .select('-__v')
       .sort({ createdAt: -1 });
@@ -46,7 +67,11 @@ exports.createPost = async (req, res) => {
 
     const post = await Post.create(req.body);
 
-    res.status(201).json(post);
+    const populatedPost = await Post.findById(post._id)
+      .populate('author', 'name email')
+      .select('-__v');
+
+    res.status(201).json(populatedPost);
 
   } catch (err) {
 
@@ -72,7 +97,9 @@ exports.updatePost = async (req, res) => {
         new: true,
         runValidators: true
       }
-    );
+    )
+    .populate('author', 'name email')
+    .select('-__v');
 
     if (!post) {
       return res.status(404).json({
